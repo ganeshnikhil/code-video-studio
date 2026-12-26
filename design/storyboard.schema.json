@@ -1,0 +1,128 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Atelier Code Video Storyboard v3.6",
+  "type": "object",
+  "additionalProperties": true,
+  "required": ["project", "format", "scenes"],
+  "properties": {
+    "project": { "type": "string", "minLength": 1 },
+    "title": { "type": "string" },
+    "theme": { "type": "string", "default": "bauhaus-risograph", "description": "Pluggable theme folder name under themes/<theme>/" },
+    "creativeDirection": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "protagonist": { "type": "string" },
+        "visualArc": { "type": "string" }
+      }
+    },
+    "format": { "type": "string", "enum": ["16:9", "9:16", "1:1"] },
+    "fps": { "type": "integer", "enum": [24, 30, 60], "default": 30 },
+    "language": { "type": "string" },
+    "outroTailSec": { "type": "number", "minimum": 0, "maximum": 6, "default": 1.6 },
+    "subtitles": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "enabled": { "type": "boolean", "default": true },
+        "style": { "type": "string", "enum": ["kinetic", "editorial", "none"], "default": "kinetic" }
+      }
+    },
+    "audio": {
+      "oneOf": [
+        { "type": "string" },
+        {
+          "type": "object",
+          "additionalProperties": true,
+          "properties": {
+            "music": { "type": "string", "enum": ["auto", "none", "ambient", "file"], "default": "auto" },
+            "mood": { "type": "string", "enum": ["contemplative", "warm", "curious", "cinematic", "minimal"], "default": "contemplative" },
+            "bgmFile": { "type": "string" },
+            "bgmGainDb": { "type": "number", "default": -26 },
+            "tactileFoley": { "type": "boolean", "default": false }
+          }
+        }
+      ]
+    },
+    "grain": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "enabled": { "type": "boolean", "default": true },
+        "strength": { "type": "number", "minimum": 0, "maximum": 1, "default": 0.26 },
+        "vignette": { "type": "boolean", "default": true }
+      }
+    },
+    "thumbnail": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "surface": { "type": "string", "enum": ["parchment", "charcoal"] },
+        "headline": { "oneOf": [{ "type": "string" }, { "type": "array", "items": { "type": "string" } }] },
+        "hindi": { "type": "string" },
+        "subtitle": { "type": "string" },
+        "epigraph": { "type": "string" },
+        "customJs": { "type": "string" },
+        "customSvg": { "type": "string" }
+      }
+    },
+    "scenes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": true,
+        "required": ["id", "start", "end", "renderer", "surface"],
+        "properties": {
+          "id": { "type": "string", "pattern": "^[a-zA-Z0-9_-]+$" },
+          "start": { "type": "number", "minimum": 0 },
+          "end": { "type": "number", "exclusiveMinimum": 0 },
+          "renderer": {
+            "type": "string",
+            "enum": ["bauhaus-svg", "canvas-procedural", "editorial-type", "painting-parallax", "custom-js", "external-clip"]
+          },
+          "surface": { "type": "string", "enum": ["parchment", "charcoal"] },
+          "transition": { "type": "string", "enum": ["dissolve", "cut", "ink-wipe", "iris-dive", "whip-left", "whip-right", "shutter"] },
+          "visualFamily": { "type": "string" },
+          "innerState": { "type": "string" },
+          "chapter": { "type": "string" },
+          "chapterSub": { "type": "string" },
+          "intent": { "type": "string" },
+          "matchCut": { "type": "string" },
+          "beats": { "type": "array" },
+          "gifHighlight": { "type": "boolean" },
+          "customSvg": { "type": "string" },
+          "customJs": { "type": "string" },
+          "externalClip": { "type": "string" },
+          "props": { "type": "object" },
+          "captions": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["start", "end", "words"],
+              "properties": {
+                "start": { "type": "number" },
+                "end": { "type": "number" },
+                "words": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "required": ["text", "start", "end"],
+                    "properties": {
+                      "text": { "type": "string" },
+                      "start": { "type": "number" },
+                      "end": { "type": "number" },
+                      "accent": { "type": "string", "enum": ["none", "primary", "secondary", "cool", "gold"] },
+                      "en": { "type": "boolean" },
+                      "breakAfter": { "type": "boolean" }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

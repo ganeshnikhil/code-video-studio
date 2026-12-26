@@ -1,0 +1,26 @@
+{
+  "name": "atelier-code-video",
+  "version": "3.6.0",
+  "description": "Topic-agnostic, theme-pluggable, hardware-adaptive code-first art video, animated GIF, and static artwork engine (HTML/CSS/SVG/Canvas + Parallel Headless Chrome + FFmpeg)",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "setup": "node setup.mjs",
+    "new": "node engine/new_project.mjs",
+    "audio": "node engine/run_audio.mjs",
+    "hardware": "node engine/hardware.mjs",
+    "bake-grain": "node engine/bake_grain.mjs",
+    "validate": "node engine/validate_storyboard.mjs",
+    "render": "node engine/render.mjs",
+    "preview": "node engine/render.mjs --mode preview",
+    "draft": "node engine/render.mjs --mode draft",
+    "final": "node engine/render.mjs --mode final",
+    "gif": "node engine/render.mjs --mode gif",
+    "still": "node engine/render.mjs --mode still",
+    "thumbnail": "node engine/render.mjs --thumbnail",
+    "test:smoke": "node engine/smoke_test.mjs"
+  },
+  "dependencies": {
+    "puppeteer-core": "^24.0.0"
+  }
+}

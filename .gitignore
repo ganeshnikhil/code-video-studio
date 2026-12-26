@@ -1,0 +1,22 @@
+# Dependencies & local environments
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# User video projects, audio, caches & rendered outputs
+projects/*
+!projects/.gitkeep
+
+# Temporary test/render artifacts
+design/smoke_latest.png
+*.log
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+
+# Local environment secrets
+.env
+.env.*
