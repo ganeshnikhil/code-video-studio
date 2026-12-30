@@ -21,7 +21,7 @@ Swap `"theme"` in `storyboard.json` (or pass `--theme <id>`) to match any subjec
 | **Semantic Vector Plots (`crimson-notebook` Dark)** | **Engineering & 3D Blueprints (`codex-blueprint`)** |
 | ![Crimson Notebook coordinate plot sample](samples/themes/crimson_notebook_dark.png) | ![Codex Blueprint 3D optics sample](samples/themes/codex_blueprint_3d.png) |
 | **History & Storytelling (`sumi-manga`)** | **Philosophy & Essays (`bauhaus-risograph`)** |
-| ![Sumi Manga storytelling panels sample](samples/themes/sumi_manga_story.png) | ![Bauhaus Risograph Sisyphus sample](samples/frames/s11_sisyphus_push.png) |
+| ![Sumi Manga storytelling panels sample](samples/themes/sumi_manga_story.png) | ![Bauhaus Risograph Sisyphus sample](samples/themes/bauhaus_risograph_essay.png) |
 
 | Use Case | Theme | Visual Toolkit |
 | :--- | :--- | :--- |
@@ -124,7 +124,7 @@ For the full master director prompt and creative engine details, see [docs/CREAT
 | :---: | :---: | :---: |
 | ![Opening coastal hook GIF](samples/gifs/s01_opening_hook.gif) | ![Sisyphus pushing boulder uphill GIF](samples/gifs/s11_sisyphus_push.gif) | ![Split-panel boulder release GIF](samples/gifs/s12_manga_panels.gif) |
 
-Browse all 9 full-resolution `1920×1080` frames in [samples/frames/](samples/frames/) and progression QC in [samples/motion_strip_16x9.png](samples/motion_strip_16x9.png).
+Check frame-by-frame progression QC in [samples/motion_strip_16x9.png](samples/motion_strip_16x9.png).
 
 ---
 
@@ -157,7 +157,7 @@ code-video-studio/
 ├── engine/                 # Renderer, audio pipeline, validator & API_REF.md
 ├── design/                 # Storyboard schema, archival grain & smoke baseline
 ├── docs/CREATIVE_ENGINE.md # Deep creative engine, audio & master prompt docs
-├── samples/                # Multi-theme renders, hero GIF, contact sheet, frames & GIFs
+├── samples/                # Hero GIF, 5-theme showcase, contact sheet, motion strip & highlight GIFs
 └── projects/<name>/        # Your audio, scene code, storyboard & outputs
 ```
 
