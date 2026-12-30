@@ -307,13 +307,32 @@ def _heal_active_gaps(samples: np.ndarray, segments: list[dict], words: list[dic
             recovered += 1
     if recovered or gaps:
         segments.sort(key=lambda s: s["start"])
+        # De-duplicate heavily overlapping segments created by gap recovery (keep cleaner/longer text)
+        deduped = []
+        for s in segments:
+            if deduped:
+                prev = deduped[-1]
+                ov = min(float(prev["end"]), float(s["end"])) - max(float(prev["start"]), float(s["start"]))
+                shorter = max(0.05, min(float(prev["end"]) - float(prev["start"]), float(s["end"]) - float(s["start"])))
+                if ov > 0.45 * shorter:
+                    p_bad = prev["text"].count("\ufffd")
+                    s_bad = s["text"].count("\ufffd")
+                    p_len = len(prev["text"].split())
+                    s_len = len(s["text"].split())
+                    if (s_bad < p_bad) or (s_bad == p_bad and s_len > p_len):
+                        deduped[-1] = s
+                    continue
+            deduped.append(s)
+        dropped_ov = len(segments) - len(deduped)
+        segments[:] = deduped
         for i_s, s in enumerate(segments, start=1):
             s["id"] = i_s
         # Rebuild top-level words directly from segments so trimmed stretched words never leave ghost duplicates
         words[:] = [w for s in segments for w in (s.get("words") or [])]
         words.sort(key=lambda w: w["start"])
         if recovered:
-            print(f"[whisper] Recovered {recovered} dropped segment(s) across {len(gaps)} gap(s).", flush=True)
+            extra = f" (deduped {dropped_ov} overlapping)" if dropped_ov else ""
+            print(f"[whisper] Recovered {recovered} dropped segment(s) across {len(gaps)} gap(s){extra}.", flush=True)
 
 
 def run_whisper(samples: np.ndarray, model_size: str, language: str | None, initial_prompt: str | None, requested_device: str = "auto"):
@@ -1005,6 +1024,24 @@ def main():
         compact_lines.append("GAP_ALERTS:")
         compact_lines.extend(gap_warnings)
 
+    quality_alerts = []
+    corrupt_segs = [s for s in segments if "\ufffd" in str(s.get("text", ""))]
+    if corrupt_segs:
+        quality_alerts.append(
+            f"  WARNING: {len(corrupt_segs)} segment(s) contain U+FFFD replacement bytes — proofread against source audio before finalizing captions"
+        )
+    overlap_count = 0
+    for i_seg in range(1, len(segments)):
+        if float(segments[i_seg]["start"]) < float(segments[i_seg - 1]["end"]) - 0.15:
+            overlap_count += 1
+    if overlap_count:
+        quality_alerts.append(
+            f"  WARNING: {overlap_count} overlapping segment boundary(ies) detected — verify timing"
+        )
+    if quality_alerts:
+        compact_lines.append("TRANSCRIPT_QUALITY_ALERTS:")
+        compact_lines.extend(quality_alerts)
+
     major_pauses = [p for p in pauses if p["duration"] >= 0.45]
     if major_pauses:
         compact_lines.append("PAUSES (>=0.45s): " + ", ".join(f"{p['start']:.2f}-{p['end']:.2f}({p['duration']:.2f}s)" for p in major_pauses[:60]))
@@ -1014,8 +1051,11 @@ def main():
         compact_lines.append(f"[{seg['start']:6.2f} -> {seg['end']:6.2f}] {seg['text']}")
     (build_dir / "transcript_compact.txt").write_text("\n".join(compact_lines) + "\n", encoding="utf-8")
 
+    status_tag = "Audio pipeline OK"
+    if gap_warnings or quality_alerts:
+        status_tag = "Audio pipeline OK (CHECK TRANSCRIPT ALERTS)"
     print(
-        f"Audio pipeline OK | chunks={len(chunks_meta)} | voice={voice_dur:.2f}s | master={master_dur:.2f}s "
+        f"{status_tag} | chunks={len(chunks_meta)} | voice={voice_dur:.2f}s | master={master_dur:.2f}s "
         f"| words={len(words)} | pauses={len(pauses)} | music={music_used} | source={transcript_source}"
     )
 

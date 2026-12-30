@@ -822,17 +822,31 @@
     }
 
     // 6. Tactile Layered Cut-Paper Silhouette (Saul Bass / Japanese Kirie craft — accepts Path2D, SVG path string, or drawFn(ctx))
+    // Pass borderW > 0 for magazine die-cut sticker border (e.g. { borderW: 6, borderColor: '#FAF6EE' }).
     function paperCut(pathOrFn, {
       fill = dInk, shadowX = 11, shadowY = 13, shadowColor = 'rgba(18, 16, 14, 0.24)',
-      stroke = null, strokeW = 1.8, alpha = 1,
+      stroke = null, strokeW = 1.8, borderW = 0, borderColor = '#FAF6EE', alpha = 1,
     } = {}) {
       const p = typeof pathOrFn === 'function' ? null : _getPath2D(pathOrFn);
+      const traceShape = () => {
+        if (p) return p;
+        ctx.beginPath();
+        pathOrFn(ctx);
+        return null;
+      };
 
       ctx.save();
       ctx.translate(shadowX, shadowY);
       ctx.globalAlpha = alpha;
       ctx.fillStyle = shadowColor;
-      if (p) {
+      if (borderW > 0) {
+        const sp = traceShape();
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        ctx.lineWidth = borderW * 2;
+        ctx.strokeStyle = shadowColor;
+        if (sp) { ctx.fill(sp); ctx.stroke(sp); } else { ctx.fill(); ctx.stroke(); }
+      } else if (p) {
         ctx.fill(p);
       } else {
         ctx.beginPath();
@@ -840,6 +854,18 @@
         ctx.fill();
       }
       ctx.restore();
+
+      if (borderW > 0) {
+        ctx.save();
+        ctx.globalAlpha = alpha;
+        ctx.strokeStyle = borderColor;
+        ctx.lineWidth = borderW * 2;
+        ctx.lineJoin = 'round';
+        ctx.lineCap = 'round';
+        const bp = traceShape();
+        if (bp) ctx.stroke(bp); else ctx.stroke();
+        ctx.restore();
+      }
 
       ctx.save();
       ctx.globalAlpha = alpha;
@@ -1442,7 +1468,7 @@
       framing = 'full', // 'full' (ground-locked feet at y) | 'bust' (macro close-up cropped cleanly at waist y)
       seat = 'floor', // 'floor' (grounded floor-sit: pelvis & heels flush on y) | 'ledge' (hips flush on ledgeTopY, legs hang below)
       walkPhase = null, stridePx = null, lookAt = null, style = 'woodblock',
-      color = dInk, accent = dPrimary, alpha = 1, shadow = true, light = undefined,
+      color = dInk, accent = dPrimary, alpha = 1, shadow = true, light = undefined, measureOnly = false,
     } = {}) {
       const f = facing < 0 ? -1 : 1;
       const mRaw = Math.max(0, Math.min(1, mix || 0));
@@ -1588,6 +1614,13 @@
       const lHand = seg(lElbow, lFa, fArmLen);
       const rElbow = seg(sh, rUa, uArmLen);
       const rHand = seg(rElbow, rFa, fArmLen);
+      const _mkPt = (p) => Object.assign(p, { x: p[0], y: p[1] });
+      const _anchors = {
+        head: _mkPt(head), neck: _mkPt(neck), shoulder: _mkPt(sh), chest: _mkPt(chest), hip: _mkPt(hip),
+        leftHand: _mkPt(lHand), rightHand: _mkPt(rHand),
+        leftFoot: _mkPt(lFoot), rightFoot: _mkPt(rFoot), feet: _mkPt([x, y]),
+      };
+      if (measureOnly) return _anchors;
 
       const activeLight = (light !== undefined) ? light : _sceneLight;
       if (shadow && !isBust) {
@@ -1876,12 +1909,7 @@
       }
       ctx.restore();
 
-      const pt = (p) => Object.assign(p, { x: p[0], y: p[1] });
-      return {
-        head: pt(head), neck: pt(neck), shoulder: pt(sh), chest: pt(chest), hip: pt(hip),
-        leftHand: pt(lHand), rightHand: pt(rHand),
-        leftFoot: pt(lFoot), rightFoot: pt(rFoot), feet: pt([x, y]),
-      };
+      return _anchors;
     }
 
     // 16. Printmaker Micro-Emotes ('spark' | 'tension' | 'question' | 'exhale' | 'warmth' | 'chill' | 'weight') — crisp graphic marks, zero cartoon emojis
@@ -2042,7 +2070,7 @@
     // layout: 'split-v' | 'split-h' | 'triptych' | 'manga-3' | 'inset' | [{ x, y, w, h, reveal?, slide? }]
     function panels(layoutOrDefs = 'manga-3', drawFns = [], {
       gap = 16, border = 2.6, borderColor = dInk, bg = null,
-      reveals = null, slide = 'up',
+      reveals = null, slide = 'up', placeholder = false,
       bounds = { left: safeBox.left, right: safeBox.right, top: safeBox.top, bottom: Math.min(safeBox.bottom, safeHorizonY + 34) },
     } = {}) {
       // Accept both { left, right, top, bottom } and { x, y, w, h } bounds objects seamlessly!
@@ -2087,14 +2115,27 @@
         const d = defs[i];
         const rawRev = d.reveal !== undefined ? d.reveal : (Array.isArray(reveals) && reveals[i] !== undefined ? reveals[i] : 1);
         const rev = Math.max(0, Math.min(1, rawRev));
-        if (rev <= 0.005) continue;
-
         const isInsetOverlay = layoutOrDefs === 'inset' && i > 0;
         const isPixelRect = Array.isArray(layoutOrDefs) && (d.w > 1.01 || d.h > 1.01 || d.x > 1.01 || d.y > 1.01);
         const px = isPixelRect ? d.x : (bLeft + d.x * bw + (isInsetOverlay ? 0 : hg));
         const py = isPixelRect ? d.y : (bTop + d.y * bh + (isInsetOverlay ? 0 : hg));
         const pw = Math.max(4, isPixelRect ? d.w : (d.w * bw - (isInsetOverlay ? 0 : gap)));
         const ph = Math.max(4, isPixelRect ? d.h : (d.h * bh - (isInsetOverlay ? 0 : gap)));
+
+        if (rev <= 0.005) {
+          if (placeholder && !isInsetOverlay) {
+            ctx.save();
+            const phColor = typeof placeholder === 'string' ? placeholder : borderColor;
+            ctx.fillStyle = hexToRgba(phColor, 0.045);
+            ctx.fillRect(px, py, pw, ph);
+            ctx.setLineDash([7, 7]);
+            ctx.strokeStyle = hexToRgba(phColor, 0.24);
+            ctx.lineWidth = Math.max(1.4, border * 0.65);
+            ctx.strokeRect(px, py, pw, ph);
+            ctx.restore();
+          }
+          continue;
+        }
 
         const slMode = d.slide || slide;
         const shift = (1 - rev) * 26;
@@ -2443,13 +2484,720 @@
       }
     }
 
+    // 20b. Research-Notebook Grid & Minimalist Corner PCB Edge Frame
+    function paperGrid(mode = 'dots', {
+      spacing = 36, dotR = 1.45, color = dInk, alpha = mode === 'pcb-border' ? 0.24 : 0.16,
+      majorEvery = 4, margin = 54, lineW = 1.35, bounds = null, seed = 19,
+    } = {}) {
+      const bx = bounds?.x ?? bounds?.left ?? 0;
+      const by = bounds?.y ?? bounds?.top ?? 0;
+      const bw = bounds?.w ?? (bounds?.right !== undefined ? bounds.right - bx : W);
+      const bh = bounds?.h ?? (bounds?.bottom !== undefined ? bounds.bottom - by : H);
+
+      ctx.save();
+      if (mode === 'dots') {
+        ctx.fillStyle = color;
+        ctx.globalAlpha = alpha;
+        const startX = bx + (bw % spacing) * 0.5;
+        const startY = by + (bh % spacing) * 0.5;
+        ctx.beginPath();
+        for (let y = startY; y <= by + bh + 1; y += spacing) {
+          for (let x = startX; x <= bx + bw + 1; x += spacing) {
+            ctx.moveTo(x + dotR, y);
+            ctx.arc(x, y, dotR, 0, Math.PI * 2);
+          }
+        }
+        ctx.fill();
+      } else if (mode === 'graph') {
+        ctx.strokeStyle = color;
+        let idx = 0;
+        for (let x = bx; x <= bx + bw + 1; x += spacing, idx++) {
+          ctx.globalAlpha = (idx % majorEvery === 0) ? alpha * 1.45 : alpha * 0.65;
+          ctx.lineWidth = (idx % majorEvery === 0) ? 1.15 : 0.7;
+          ctx.beginPath(); ctx.moveTo(x, by); ctx.lineTo(x, by + bh); ctx.stroke();
+        }
+        idx = 0;
+        for (let y = by; y <= by + bh + 1; y += spacing, idx++) {
+          ctx.globalAlpha = (idx % majorEvery === 0) ? alpha * 1.45 : alpha * 0.65;
+          ctx.lineWidth = (idx % majorEvery === 0) ? 1.15 : 0.7;
+          ctx.beginPath(); ctx.moveTo(bx, y); ctx.lineTo(bx + bw, y); ctx.stroke();
+        }
+      } else if (mode === 'pcb-border') {
+        // Minimalist PCB corner traces strictly framing the outer margin (center Ma untouched)
+        let st = (seed | 0) || 19;
+        const nextR = () => {
+          st = (st * 1664525 + 1013904223) >>> 0;
+          return st / 4294967296;
+        };
+        ctx.strokeStyle = color;
+        ctx.fillStyle = color;
+        ctx.lineWidth = lineW;
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        ctx.globalAlpha = alpha;
+        const drawCornerTraces = (ox, oy, sx, sy) => {
+          for (let i = 0; i < 4; i++) {
+            const off = margin * (0.42 + i * 0.24);
+            const run1 = 44 + nextR() * 78;
+            const diag = 16 + Math.floor(nextR() * 14);
+            const run2 = 34 + nextR() * 92;
+            const x0 = ox + sx * off;
+            const y0 = oy + sy * (margin * 0.24);
+            const x1 = x0;
+            const y1 = y0 + sy * run1;
+            const x2 = x1 + sx * diag;
+            const y2 = y1 + sy * diag;
+            const x3 = x2 + sx * run2;
+            const y3 = y2;
+            ctx.beginPath();
+            ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.lineTo(x2, y2); ctx.lineTo(x3, y3);
+            ctx.stroke();
+            // Crisp solder-pad ring at trace terminus
+            ctx.beginPath(); ctx.arc(x3, y3, 3.6, 0, Math.PI * 2); ctx.stroke();
+            ctx.beginPath(); ctx.arc(x0, y0, 2.0, 0, Math.PI * 2); ctx.fill();
+            // Mirror a shorter orthogonal branch
+            if (i % 2 === 0) {
+              const bx1 = ox + sx * (margin * 0.24);
+              const by1 = oy + sy * (off + 26);
+              const bx2 = bx1 + sx * (28 + nextR() * 54);
+              ctx.beginPath();
+              ctx.moveTo(bx1, by1); ctx.lineTo(bx2, by1); ctx.lineTo(bx2 + sx * 14, by1 + sy * 14);
+              ctx.stroke();
+              ctx.beginPath(); ctx.arc(bx2 + sx * 14, by1 + sy * 14, 3.2, 0, Math.PI * 2); ctx.stroke();
+            }
+          }
+        };
+        drawCornerTraces(bx, by, 1, 1);
+        drawCornerTraces(bx + bw, by, -1, 1);
+        drawCornerTraces(bx, by + bh, 1, -1);
+        drawCornerTraces(bx + bw, by + bh, -1, -1);
+      }
+      ctx.restore();
+    }
+
+    // 20c. Editorial Token Pills + Dynamic Weighted Relation/Attention Arcs
+    function tokenFlow(tokens = [], {
+      cx = W * 0.5, cy = artBox.cy + 42, fontSize = 26, padX = 24, padY = 12, gap = 16,
+      radius = 12, maxWidth = artBox.width * 0.92, links = [], arcSide = 'top',
+      progress = 1, pulse = true, shadow = true, borderW = 2.0,
+      accentColor = dPrimary, linkColor = null, pillBg = null, textColor = dInk,
+      subColor = surface?.inkMuted || dInk,
+    } = {}) {
+      if (!tokens.length) return { pills: [] };
+      const serifFam = '"Baskerville", "Georgia", "Noto Serif", serif';
+      const sansFam = '"Inter", "Avenir Next", "Helvetica Neue", Arial, sans-serif';
+      const monoFam = '"SF Mono", "Menlo", "Consolas", monospace';
+      const isDark = surface?.blendMode === 'screen';
+      const baseBg = pillBg || (isDark ? '#1D1B1F' : '#FAF6EE');
+      const accentTint = isDark ? 'rgba(217, 65, 93, 0.20)' : 'rgba(140, 29, 53, 0.09)';
+      const pAll = clamp(progress, 0, 1);
+
+      const items = tokens.map((tk) => (typeof tk === 'string' ? { text: tk } : { ...tk }));
+      const fontFor = (it) => (it.italic ?? it.accent)
+        ? `italic 600 ${Math.round(fontSize * 1.04)}px ${serifFam}`
+        : `500 ${fontSize}px ${sansFam}`;
+
+      // Measure pills
+      items.forEach((it) => {
+        ctx.save();
+        ctx.font = fontFor(it);
+        const tw = ctx.measureText(String(it.text ?? '')).width;
+        it.w = Math.ceil(tw + padX * 2);
+        it.h = Math.ceil(fontSize + padY * 2);
+        ctx.restore();
+      });
+
+      // Row wrapping (clean balanced centering)
+      const rows = [];
+      let cur = [];
+      let curW = 0;
+      for (const it of items) {
+        const nextW = cur.length ? curW + gap + it.w : it.w;
+        if (cur.length && nextW > maxWidth) {
+          rows.push({ items: cur, width: curW });
+          cur = [it]; curW = it.w;
+        } else {
+          cur.push(it); curW = nextW;
+        }
+      }
+      if (cur.length) rows.push({ items: cur, width: curW });
+
+      const rowH = (items[0]?.h || (fontSize + padY * 2)) + 34;
+      const startY = cy - ((rows.length - 1) * rowH) * 0.5;
+      const pills = [];
+      rows.forEach((row, ri) => {
+        let rx = cx - row.width * 0.5;
+        const ry = startY + ri * rowH;
+        row.items.forEach((it) => {
+          pills.push({
+            ...it,
+            x: rx, y: ry - it.h * 0.5, w: it.w, h: it.h,
+            cx: rx + it.w * 0.5, cy: ry,
+            top: ry - it.h * 0.5, bottom: ry + it.h * 0.5,
+          });
+          rx += it.w + gap;
+        });
+      });
+
+      // 1) Draw weighted curved attention/relation arcs underneath pill edges
+      const _easeOut = (x) => 1 - Math.pow(1 - clamp(x, 0, 1), 3);
+      const easeP = _easeOut(pAll);
+      links.forEach((lnk) => {
+        const [from, to, rawW, opt] = Array.isArray(lnk)
+          ? [lnk[0], lnk[1], lnk[2] ?? 0.7, {}]
+          : [lnk.from, lnk.to, lnk.weight ?? 0.7, lnk];
+        const a = pills[from], b = pills[to];
+        if (!a || !b || from === to) return;
+        const weight = clamp(rawW, 0.08, 1);
+        const side = opt.side || arcSide;
+        const goBottom = side === 'bottom';
+        const x1 = a.cx, x2 = b.cx;
+        const y1 = goBottom ? a.bottom : a.top;
+        const y2 = goBottom ? b.bottom : b.top;
+        const span = Math.abs(x2 - x1);
+        const lift = (goBottom ? 1 : -1) * Math.max(46, Math.min(205, span * 0.30 + weight * 34));
+        const mx = (x1 + x2) * 0.5;
+        const my = (y1 + y2) * 0.5 + lift;
+        const col = opt.color || linkColor || (weight >= 0.55 ? accentColor : (surface?.inkMuted || textColor));
+
+        ctx.save();
+        ctx.strokeStyle = col;
+        ctx.lineWidth = 1.2 + weight * 4.2;
+        ctx.lineCap = 'round';
+        ctx.globalAlpha = (0.18 + weight * 0.74) * easeP;
+
+        // Progressive quadratic curve reveal via sampled polyline
+        const steps = 36;
+        const maxS = Math.max(1, Math.round(steps * easeP));
+        ctx.beginPath();
+        for (let s = 0; s <= maxS; s++) {
+          const u = s / steps;
+          const iu = 1 - u;
+          const px = iu * iu * x1 + 2 * iu * u * mx + u * u * x2;
+          const py = iu * iu * y1 + 2 * iu * u * my + u * u * y2;
+          if (s === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+
+        // Optional traveling attention pulse bead for strong links
+        if (pulse && weight >= 0.45 && easeP > 0.35) {
+          const u = (sceneT * (0.48 + weight * 0.32) + (from * 0.23)) % 1;
+          const iu = 1 - u;
+          const px = iu * iu * x1 + 2 * iu * u * mx + u * u * x2;
+          const py = iu * iu * y1 + 2 * iu * u * my + u * u * y2;
+          ctx.globalAlpha = 0.92 * easeP;
+          ctx.fillStyle = opt.color || accentColor;
+          ctx.beginPath(); ctx.arc(px, py, 3.0 + weight * 2.2, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
+      });
+
+      // 2) Draw die-cut rounded pill boxes
+      pills.forEach((p, idx) => {
+        const appear = clamp((pAll - idx * 0.04) / 0.45, 0, 1);
+        const ae = _easeOut(appear);
+        if (ae <= 0.01) return;
+        const yOff = (1 - ae) * 10;
+        const fillC = p.bg || (p.accent ? (isDark ? '#2B1820' : '#FAF3F4') : baseBg);
+        const strokeC = p.border || (p.accent ? accentColor : (isDark ? 'rgba(243,237,226,0.22)' : 'rgba(24,22,25,0.16)'));
+        const txtC = p.color || (p.accent ? accentColor : (p.dim ? subColor : textColor));
+
+        const rPath = new Path2D();
+        rPath.roundRect(p.x, p.y + yOff, p.w, p.h, radius);
+
+        ctx.save();
+        ctx.globalAlpha = ae * (p.dim ? 0.62 : 1);
+        if (shadow) {
+          ctx.save();
+          ctx.translate(0, 5);
+          ctx.fillStyle = isDark ? 'rgba(0,0,0,0.42)' : 'rgba(24,22,25,0.12)';
+          ctx.fill(rPath);
+          ctx.restore();
+        }
+        ctx.fillStyle = fillC;
+        ctx.fill(rPath);
+        if (p.accent) {
+          ctx.fillStyle = accentTint;
+          ctx.fill(rPath);
+        }
+        ctx.lineWidth = p.accent ? Math.max(2.2, borderW) : borderW;
+        ctx.strokeStyle = strokeC;
+        ctx.stroke(rPath);
+
+        ctx.font = fontFor(p);
+        ctx.fillStyle = txtC;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(p.text ?? ''), p.cx, p.cy + yOff + 1);
+
+        if (p.sub) {
+          ctx.font = `500 13px ${monoFam}`;
+          ctx.fillStyle = subColor;
+          ctx.globalAlpha = ae * 0.78;
+          ctx.fillText(String(p.sub), p.cx, p.bottom + yOff + 18);
+        }
+        ctx.restore();
+      });
+
+      return { pills };
+    }
+
+    // 20d. Dotted 2D Semantic/Vector Coordinate Plane + Sliding Word Pills
+    function coordPlot({
+      cx = W * 0.5, cy = artBox.cy + 4, w = Math.min(artBox.width * 0.72, 820), h = Math.min(artBox.height * 0.76, 440),
+      xLabel = '', yLabel = '', points = [], progress = 1, vectors = false, gridStep = 44,
+      accentColor = dPrimary, color = dInk, muted = surface?.inkMuted || dInk,
+    } = {}) {
+      const left = cx - w * 0.5, top = cy - h * 0.5;
+      const isDark = surface?.blendMode === 'screen';
+      const monoFam = '"SF Mono", "Menlo", "Consolas", monospace';
+      const serifFam = '"Baskerville", "Georgia", serif';
+      const sansFam = '"Inter", "Avenir Next", "Helvetica Neue", Arial, sans-serif';
+      const e = 1 - Math.pow(1 - clamp(progress, 0, 1), 3);
+
+      ctx.save();
+      // Subtle dotted plot field
+      ctx.fillStyle = color;
+      ctx.globalAlpha = 0.17;
+      ctx.beginPath();
+      for (let py = top + gridStep * 0.5; py < top + h; py += gridStep) {
+        for (let px = left + gridStep * 0.5; px < left + w; px += gridStep) {
+          ctx.moveTo(px + 1.4, py);
+          ctx.arc(px, py, 1.4, 0, Math.PI * 2);
+        }
+      }
+      ctx.fill();
+
+      // Clean crosshair axes
+      ctx.globalAlpha = 0.42;
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.6;
+      ctx.beginPath();
+      ctx.moveTo(left, cy); ctx.lineTo(left + w, cy);
+      ctx.moveTo(cx, top); ctx.lineTo(cx, top + h);
+      ctx.stroke();
+
+      // Subtle outer framing hairline
+      ctx.globalAlpha = 0.14;
+      ctx.lineWidth = 1;
+      ctx.strokeRect(left, top, w, h);
+
+      // Axis labels
+      ctx.font = `600 13px ${monoFam}`;
+      ctx.fillStyle = muted;
+      ctx.globalAlpha = 0.78;
+      if (xLabel) {
+        ctx.textAlign = 'right'; ctx.textBaseline = 'bottom';
+        ctx.fillText(xLabel.toUpperCase(), left + w - 8, cy - 10);
+      }
+      if (yLabel) {
+        ctx.textAlign = 'left'; ctx.textBaseline = 'top';
+        ctx.fillText(yLabel.toUpperCase(), cx + 10, top + 8);
+      }
+
+      const toPx = (nx, ny) => [cx + clamp(nx, -1, 1) * (w * 0.44), cy - clamp(ny, -1, 1) * (h * 0.42)];
+
+      // Draw trajectory trails & optional vectors first
+      const computed = points.map((pt) => {
+        const [x0, y0] = toPx(pt.x ?? 0, pt.y ?? 0);
+        const [x1, y1] = toPx(pt.toX ?? pt.x ?? 0, pt.toY ?? pt.y ?? 0);
+        const px = x0 + (x1 - x0) * e;
+        const py = y0 + (y1 - y0) * e;
+        const moving = Math.hypot(x1 - x0, y1 - y0) > 2;
+        return { ...pt, x0, y0, x1, y1, px, py, moving };
+      });
+
+      computed.forEach((pt) => {
+        const pCol = pt.color || (pt.accent ? accentColor : color);
+        if (vectors) {
+          ctx.save();
+          ctx.strokeStyle = pCol;
+          ctx.globalAlpha = pt.accent ? 0.55 : 0.25;
+          ctx.lineWidth = pt.accent ? 2.0 : 1.3;
+          ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(pt.px, pt.py); ctx.stroke();
+          ctx.restore();
+        }
+        if (pt.moving) {
+          ctx.save();
+          ctx.strokeStyle = pCol;
+          ctx.globalAlpha = 0.55;
+          ctx.lineWidth = 1.8;
+          ctx.setLineDash([5, 5]);
+          ctx.beginPath(); ctx.moveTo(pt.x0, pt.y0); ctx.lineTo(pt.px, pt.py); ctx.stroke();
+          ctx.setLineDash([]);
+          // Faint origin ghost dot
+          ctx.fillStyle = pCol;
+          ctx.globalAlpha = 0.30;
+          ctx.beginPath(); ctx.arc(pt.x0, pt.y0, 4, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        }
+      });
+
+      // Draw nodes + sticker-bordered label pills
+      computed.forEach((pt) => {
+        const pCol = pt.color || (pt.accent ? accentColor : color);
+        ctx.save();
+        ctx.fillStyle = pCol;
+        ctx.globalAlpha = 1;
+        ctx.beginPath(); ctx.arc(pt.px, pt.py, pt.accent ? 6.5 : 5, 0, Math.PI * 2); ctx.fill();
+        if (pt.label) {
+          const isIt = pt.italic ?? pt.accent;
+          ctx.font = isIt ? `italic 600 18px ${serifFam}` : `500 16px ${sansFam}`;
+          const tw = ctx.measureText(pt.label).width;
+          const pw = tw + 20, ph = 28;
+          const lx = pt.px - pw * 0.5;
+          const ly = pt.py - ph - 11;
+          const rp = new Path2D();
+          rp.roundRect(lx, ly, pw, ph, 8);
+          ctx.fillStyle = isDark ? '#1B191E' : '#FAF6EE';
+          ctx.fill(rp);
+          ctx.lineWidth = pt.accent ? 1.8 : 1.2;
+          ctx.strokeStyle = pt.accent ? accentColor : (isDark ? 'rgba(243,237,226,0.24)' : 'rgba(24,22,25,0.2)');
+          ctx.stroke(rp);
+          ctx.fillStyle = pt.accent ? accentColor : color;
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(pt.label, pt.px, ly + ph * 0.5 + 0.5);
+        }
+        ctx.restore();
+      });
+
+      ctx.restore();
+      return { points: computed, bounds: { left, top, w, h, cx, cy } };
+    }
+
+    // 20e. 2D Technical Architecture Node Graph (auto border-clipped arrows, shapes, packets & focus glow)
+    function archGraph(nodes = [], edges = [], {
+      progress = 1, packets = true, packetSpeed = 0.55, bounds = artBox,
+      accentColor = dPrimary, secondaryColor = surface?.accentSecondary || dSecondary,
+      coolColor = dCool, textColor = dInk, mutedColor = surface?.inkMuted || dInk,
+      cardBg = null, borderW = 1.9, glow = true,
+    } = {}) {
+      if (!nodes.length) return { nodes: {} };
+      const isDark = surface?.blendMode === 'screen';
+      const defaultBg = cardBg || (isDark ? '#14151C' : '#FAFBFD');
+      const bx = bounds?.left ?? bounds?.x ?? safeBox.left;
+      const by = bounds?.top ?? bounds?.y ?? safeBox.top;
+      const bw = bounds?.width ?? bounds?.w ?? (bounds?.right !== undefined ? bounds.right - bx : artBox.width);
+      const bh = bounds?.height ?? bounds?.h ?? (bounds?.bottom !== undefined ? bounds.bottom - by : artBox.height);
+      const sansFam = '"Inter", "Avenir Next", "Helvetica Neue", Arial, sans-serif';
+      const monoFam = '"SF Mono", "JetBrains Mono", "Menlo", monospace';
+      const _snap = (x) => {
+        const c = clamp(x, 0, 1);
+        return c <= 0 ? 0 : c >= 1 ? 1 : 1 - Math.pow(2, -10 * c);
+      };
+      const pAll = clamp(progress, 0, 1);
+      const mapCoord = (val, origin, span) => (val <= 1.2 && val >= -0.2 ? origin + val * span : val);
+
+      // Resolve node geometry & map by id
+      const resolved = [];
+      const byId = {};
+      nodes.forEach((n, idx) => {
+        const shape = n.shape || 'card';
+        const nx = mapCoord(n.x ?? 0.5, bx, bw);
+        const ny = mapCoord(n.y ?? 0.5, by, bh);
+        const defaultW = shape === 'hub' ? 144 : shape === 'db' ? 156 : shape === 'queue' ? 216 : 196;
+        const defaultH = shape === 'hub' ? 144 : shape === 'db' ? 116 : shape === 'queue' ? 68 : 88;
+        const lblFs = n.fontSize || (shape === 'hub' ? 18 : 19);
+        ctx.save();
+        ctx.font = `700 ${lblFs}px ${sansFam}`;
+        const lblW = ctx.measureText(String(n.label ?? n.id ?? '')).width;
+        ctx.font = `500 12.5px ${monoFam}`;
+        const subW = n.sub ? ctx.measureText(String(n.sub)).width : 0;
+        ctx.restore();
+        const minContentW = Math.max(lblW, subW) + (shape === 'hub' ? 36 : 38);
+        const w = n.w ?? Math.max(defaultW, minContentW);
+        const h = shape === 'hub' ? (n.h ?? Math.max(defaultH, minContentW)) : (n.h ?? defaultH);
+        const nodeObj = {
+          ...n,
+          id: n.id ?? String(idx),
+          shape,
+          cx: nx, cy: ny, w, h,
+          r: shape === 'hub' ? Math.max(w, h) * 0.5 : (n.radius ?? 14),
+          color: n.color || (n.active ? accentColor : (n.role === 'ai' ? secondaryColor : (n.role === 'infra' ? coolColor : textColor))),
+        };
+        resolved.push(nodeObj);
+        byId[nodeObj.id] = nodeObj;
+      });
+
+      // Exact ray-from-center to node border intersection so arrows never pierce labels
+      function edgeAnchor(node, targetX, targetY) {
+        const dx = targetX - node.cx;
+        const dy = targetY - node.cy;
+        const dist = Math.hypot(dx, dy);
+        if (dist < 1e-4) return [node.cx, node.cy];
+        const ux = dx / dist, uy = dy / dist;
+        if (node.shape === 'hub') {
+          const pad = node.r + (node.active ? 14 : 7);
+          return [node.cx + ux * pad, node.cy + uy * pad];
+        }
+        const hw = node.w * 0.5 + 6;
+        const hh = node.h * 0.5 + 6;
+        const tx = Math.abs(ux) > 1e-4 ? hw / Math.abs(ux) : Infinity;
+        const ty = Math.abs(uy) > 1e-4 ? hh / Math.abs(uy) : Infinity;
+        const tHit = Math.min(tx, ty);
+        return [node.cx + ux * tHit, node.cy + uy * tHit];
+      }
+
+      // 1) Draw edges, arrowheads, labels & animated traveling packets
+      const eProg = _snap(clamp((pAll - 0.12) / 0.65, 0, 1));
+      edges.forEach((ed, eIdx) => {
+        const [fromId, toId, opt] = Array.isArray(ed)
+          ? [ed[0], ed[1], ed[2] || {}]
+          : [ed.from, ed.to, ed];
+        const a = byId[fromId], b = byId[toId];
+        if (!a || !b || eProg <= 0.01) return;
+        const [x1, y1] = edgeAnchor(a, b.cx, b.cy);
+        const [x2, y2] = edgeAnchor(b, a.cx, a.cy);
+        const ex = x1 + (x2 - x1) * eProg;
+        const ey = y1 + (y2 - y1) * eProg;
+        const isActive = opt.active ?? (a.active && b.active);
+        const col = opt.color || (isActive ? accentColor : (opt.dim ? mutedColor : (isDark ? 'rgba(244,245,247,0.48)' : 'rgba(17,18,24,0.42)')));
+
+        ctx.save();
+        ctx.strokeStyle = col;
+        ctx.lineWidth = isActive ? 2.8 : 1.9;
+        ctx.globalAlpha = opt.dim ? 0.34 : (isActive ? 0.96 : 0.78);
+        if (opt.dashed) ctx.setLineDash([7, 7]);
+        ctx.beginPath();
+        ctx.moveTo(x1, y1);
+        ctx.lineTo(ex, ey);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Crisp arrowhead when drawn past 25%
+        if (eProg > 0.25) {
+          const ang = Math.atan2(y2 - y1, x2 - x1);
+          const ah = isActive ? 11 : 9;
+          const headPts = (px, py, dir) => {
+            ctx.fillStyle = col;
+            ctx.beginPath();
+            ctx.moveTo(px, py);
+            ctx.lineTo(px - Math.cos(dir - 0.42) * ah, py - Math.sin(dir - 0.42) * ah);
+            ctx.lineTo(px - Math.cos(dir + 0.42) * ah, py - Math.sin(dir + 0.42) * ah);
+            ctx.closePath();
+            ctx.fill();
+          };
+          headPts(ex, ey, ang);
+          if (opt.bidirectional && eProg > 0.6) headPts(x1, y1, ang + Math.PI);
+        }
+
+        // Traveling request packet
+        const showPacket = (opt.packet ?? packets) && !opt.dim && eProg > 0.85;
+        if (showPacket) {
+          const u = (sceneT * (opt.speed || packetSpeed) + eIdx * 0.31) % 1;
+          const px = x1 + (x2 - x1) * u;
+          const py = y1 + (y2 - y1) * u;
+          const pCol = opt.packetColor || (isActive ? accentColor : secondaryColor);
+          if (glow && tc.allowSoftGlow !== false) {
+            const g = ctx.createRadialGradient(px, py, 0, px, py, 14);
+            g.addColorStop(0, hexToRgba(pCol, 0.85));
+            g.addColorStop(1, hexToRgba(pCol, 0));
+            ctx.fillStyle = g;
+            ctx.globalAlpha = 1;
+            ctx.beginPath(); ctx.arc(px, py, 14, 0, Math.PI * 2); ctx.fill();
+          }
+          ctx.fillStyle = isDark ? '#FFFFFF' : pCol;
+          ctx.globalAlpha = 0.96;
+          ctx.beginPath(); ctx.arc(px, py, isActive ? 4.4 : 3.6, 0, Math.PI * 2); ctx.fill();
+        }
+
+        // Optional crisp edge label pill
+        if (opt.label && eProg > 0.72) {
+          const mx = (x1 + x2) * 0.5;
+          const my = (y1 + y2) * 0.5 - 12;
+          ctx.font = `600 12px ${monoFam}`;
+          const tw = ctx.measureText(String(opt.label)).width;
+          const lp = new Path2D();
+          lp.roundRect(mx - tw * 0.5 - 8, my - 10, tw + 16, 20, 5);
+          ctx.fillStyle = isDark ? '#0B0B0F' : '#F2F3F7';
+          ctx.globalAlpha = 0.92;
+          ctx.fill(lp);
+          ctx.fillStyle = isActive ? accentColor : mutedColor;
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(String(opt.label), mx, my + 0.5);
+        }
+        ctx.restore();
+      });
+
+      // 2) Draw nodes with snappy reveal + disciplined active glow
+      resolved.forEach((n, idx) => {
+        const na = _snap(clamp((pAll - idx * 0.05) / 0.42, 0, 1));
+        if (na <= 0.01) return;
+        const sc = 0.92 + 0.08 * na;
+        const dimA = n.dim ? 0.42 : 1.0;
+
+        ctx.save();
+        ctx.translate(n.cx, n.cy);
+        ctx.scale(sc, sc);
+        ctx.globalAlpha = na * dimA;
+
+        // Soft disciplined radial aura on active nodes only
+        if (n.active && glow && tc.allowSoftGlow !== false) {
+          const rad = Math.max(n.w, n.h) * 0.95;
+          const g = ctx.createRadialGradient(0, 0, rad * 0.12, 0, 0, rad);
+          g.addColorStop(0, hexToRgba(n.color, isDark ? 0.28 : 0.16));
+          g.addColorStop(1, hexToRgba(n.color, 0));
+          ctx.fillStyle = g;
+          ctx.beginPath(); ctx.arc(0, 0, rad, 0, Math.PI * 2); ctx.fill();
+        }
+
+        const strokeCol = n.active ? n.color : (isDark ? 'rgba(244,245,247,0.28)' : 'rgba(17,18,24,0.26)');
+        const hw = n.w * 0.5, hh = n.h * 0.5;
+        ctx.fillStyle = n.bg || defaultBg;
+        ctx.strokeStyle = strokeCol;
+        ctx.lineWidth = n.active ? Math.max(2.4, borderW) : borderW;
+
+        if (n.shape === 'hub') {
+          ctx.beginPath(); ctx.arc(0, 0, n.r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          if (n.active) {
+            ctx.save();
+            ctx.strokeStyle = hexToRgba(n.color, 0.35);
+            ctx.lineWidth = 1.2;
+            ctx.setLineDash([5, 6]);
+            ctx.beginPath(); ctx.arc(0, 0, n.r + 10, sceneT * 0.45, sceneT * 0.45 + Math.PI * 1.7); ctx.stroke();
+            ctx.restore();
+          }
+        } else if (n.shape === 'db') {
+          const ry = Math.min(18, n.h * 0.16);
+          ctx.beginPath();
+          ctx.moveTo(-hw, -hh + ry);
+          ctx.lineTo(-hw, hh - ry);
+          ctx.ellipse(0, hh - ry, hw, ry, 0, Math.PI, 0, true);
+          ctx.lineTo(hw, -hh + ry);
+          ctx.ellipse(0, -hh + ry, hw, ry, 0, 0, Math.PI, true);
+          ctx.closePath();
+          ctx.fill(); ctx.stroke();
+          // Top cap ellipse
+          ctx.beginPath();
+          ctx.ellipse(0, -hh + ry, hw, ry, 0, 0, Math.PI * 2);
+          ctx.fillStyle = n.active ? hexToRgba(n.color, isDark ? 0.18 : 0.12) : (isDark ? '#1D1F28' : '#E6E9F0');
+          ctx.fill(); ctx.stroke();
+        } else if (n.shape === 'queue') {
+          const rp = new Path2D();
+          rp.roundRect(-hw, -hh, n.w, n.h, 10);
+          ctx.fill(rp); ctx.stroke(rp);
+          // Internal partition bars representing queued slots
+          ctx.save();
+          ctx.strokeStyle = hexToRgba(strokeCol, 0.45);
+          ctx.lineWidth = 1.2;
+          for (let k = 1; k <= 3; k++) {
+            const qx = -hw + (n.w / 4) * k;
+            ctx.beginPath(); ctx.moveTo(qx, -hh + 10); ctx.lineTo(qx, hh - 10); ctx.stroke();
+          }
+          ctx.restore();
+        } else {
+          const rp = new Path2D();
+          rp.roundRect(-hw, -hh, n.w, n.h, n.r);
+          ctx.fill(rp); ctx.stroke(rp);
+          // Crisp top accent bar on active cards
+          if (n.active) {
+            ctx.fillStyle = n.color;
+            ctx.fillRect(-hw + 14, -hh, Math.max(24, n.w - 28), 3.2);
+          }
+        }
+
+        // Labels (skip overlapping text inside 'queue' partitions by placing neatly underneath)
+        const textY = n.shape === 'db' ? 10 : (n.shape === 'queue' ? hh + 20 : (n.sub ? -9 : 0));
+        ctx.fillStyle = n.active ? n.color : textColor;
+        ctx.font = `700 ${n.fontSize || (n.shape === 'hub' ? 18 : 19)}px ${sansFam}`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(String(n.label ?? n.id), 0, textY);
+
+        if (n.sub && n.shape !== 'queue') {
+          ctx.fillStyle = mutedColor;
+          ctx.font = `500 12.5px ${monoFam}`;
+          ctx.fillText(String(n.sub), 0, textY + 23);
+        }
+        ctx.restore();
+      });
+
+      return { nodes: byId };
+    }
+
+    // 20f. Snappy Highlight-Bar Kinetic Tag (sliding color wipe + auto-contrast boxed mono label)
+    function kineticTag(text, x, y, {
+      progress = 1, align = 'center', fontSize = 20, padX = 18, padY = 9,
+      barColor = dPrimary, textColor = null, boxBg = null, boxBorder = null, upper = true,
+      mono = true, radius = 5,
+    } = {}) {
+      const p = clamp(progress, 0, 1);
+      if (p <= 0.01) return { w: 0, h: 0 };
+      const isDark = surface?.blendMode === 'screen';
+      const label = upper ? String(text).toUpperCase() : String(text);
+      const fam = mono
+        ? '"SF Mono", "JetBrains Mono", "Menlo", monospace'
+        : '"Inter", "Avenir Next", "Helvetica Neue", Arial, sans-serif';
+      const _snap = (v) => {
+        const c = clamp(v, 0, 1);
+        return c <= 0 ? 0 : c >= 1 ? 1 : 1 - Math.pow(2, -10 * c);
+      };
+      const _lum = (hex) => {
+        const [r, g, b] = hexToRgb(hex || '#1A1917').map((v) => v / 255);
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      };
+      // Auto-select contrasting pill background so light text (e.g. ivory inside a dark panel on a parchment scene) never vanishes on white!
+      let pillBg = boxBg;
+      if (!pillBg) {
+        if (textColor && /^#[0-9a-f]{6}$/i.test(textColor)) {
+          pillBg = _lum(textColor) > 0.55 ? 'rgba(22, 21, 24, 0.92)' : 'rgba(250, 246, 238, 0.94)';
+        } else {
+          pillBg = isDark ? 'rgba(20, 21, 28, 0.92)' : 'rgba(250, 246, 238, 0.94)';
+        }
+      }
+      const inkCol = textColor || dInk;
+
+      ctx.save();
+      ctx.font = `700 ${fontSize}px ${fam}`;
+      const tw = ctx.measureText(label).width;
+      const w = Math.ceil(tw + padX * 2);
+      const h = Math.ceil(fontSize + padY * 2);
+      const left = align === 'left' ? x : (align === 'right' ? x - w : x - w * 0.5);
+      const top = y - h * 0.5;
+
+      // Two-phase wipe: 0..0.44 bar shoots across left->right, 0.44..0.90 bar sweeps off exposing sharp boxed text
+      const revealP = _snap(clamp(p / 0.44, 0, 1));
+      const exitP = _snap(clamp((p - 0.44) / 0.46, 0, 1));
+
+      if (p > 0.22) {
+        const rp = new Path2D();
+        rp.roundRect(left, top, w, h, radius);
+        ctx.fillStyle = pillBg;
+        ctx.fill(rp);
+        ctx.strokeStyle = boxBorder || hexToRgba(barColor, 0.72);
+        ctx.lineWidth = 1.6;
+        ctx.stroke(rp);
+
+        ctx.fillStyle = inkCol;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.globalAlpha = clamp((p - 0.22) / 0.22, 0, 1);
+        ctx.fillText(label, left + w * 0.5, y + 0.5);
+        ctx.globalAlpha = 1;
+      }
+
+      // Sliding solid highlight bar
+      if (exitP < 0.99) {
+        const barX = left + w * exitP;
+        const barW = Math.max(0, w * revealP - w * exitP);
+        if (barW > 0.5) {
+          ctx.fillStyle = barColor;
+          ctx.beginPath();
+          ctx.roundRect(barX, top, barW, h, radius);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+      return { x: left, y: top, w, h };
+    }
+
     const painterApi = {
       phi, unit, safeHorizonY, safeBox, artBox, golden, boilFrame, handLine, handArc, warmAura, brushField,
       groundPlane, castShadow, lightDiagonal, crackPath, labyrinthGrid, pendulumArc,
       carveReveal, pyramidNodes, fluxStream,
       setLight, timeWarp, camera, parallaxLayer, drawPath, smoothPath, halftoneFill, woodcutShade, paperCut, inkBrush, rhythmField, matchPortal, dustMotes,
       spotFocus, weather, vignette, breath, goboLight, inkWash, actor, emote, signalArc,
-      panels, focusLines, impactFlash, foliage, material,
+      panels, focusLines, impactFlash, foliage, material, paperGrid, tokenFlow, coordPlot, archGraph, kineticTag,
     };
 
     // 21. Lightweight Painter's 3D-in-2D Space (theme-aware elevated solid tone + auto-coupled to setLight!)

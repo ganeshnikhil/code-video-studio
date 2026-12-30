@@ -80,6 +80,14 @@
       return clamp01((s - err) / (1 - 2 * err));
     }
 
+    // Snappy After-Effects speed-graph exponential ease-out (zero overshoot, engineered stop)
+    function snap(u, power = 4) {
+      const x = clamp01(u);
+      if (x <= 0) return 0;
+      if (x >= 1) return 1;
+      return clamp01(1 - Math.pow(2, -Math.max(1, power) * 2.5 * x));
+    }
+
     function thereAndBack(u) {
       const x = clamp01(u);
       return smooth(x < 0.5 ? x * 2 : (1 - x) * 2);
@@ -783,7 +791,7 @@
     }
 
     return {
-      smooth, thereAndBack, anticipate, spring, sway, tracePath, morphPath, verletRibbon, flowLines, flock, branchTree,
+      smooth, snap, thereAndBack, anticipate, spring, sway, tracePath, morphPath, verletRibbon, flowLines, flock, branchTree,
       rippleRings, shadowCast, curtainReveal, orbitalSystem, waveSurface, shatterDrift, burst, smear,
     };
   }

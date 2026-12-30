@@ -20,8 +20,8 @@ Cross-platform (**Windows / macOS / Linux**), topic-agnostic, theme-pluggable, h
 # 0. Machine diagnostics, Whisper GPU/MPS check, installed themes & grain bake
 npm run setup
 
-# 1. Ingest single or numbered audio chunks (auto CUDA/MPS/CPU Whisper + de-reverb + BGM)
-npm run audio -- projects/<name> --lang auto --music auto --mood contemplative
+# 1. Ingest single or numbered audio chunks (pick --mood from the audio's actual tone: contemplative|warm|curious|cinematic|minimal)
+npm run audio -- projects/<name> --lang auto --music auto --mood <mood>
 
 # 2. Validate schema, customJs compile check, Frame-0 hook, motion caps & A/V sync
 npm run validate -- projects/<name>
@@ -53,5 +53,7 @@ npm run thumbnail -- --project projects/<name>
   - `bauhaus-risograph` (default): `.agents/skills/bauhaus-risograph-philosophy-visuals/SKILL.md` (`themes/bauhaus-risograph/tokens.json`) — Warm parchment & matte Risograph print.
   - `sumi-manga`: `.agents/skills/sumi-manga/SKILL.md` (`themes/sumi-manga/tokens.json`) — Japanese Washi × Sumi-e calligraphy & manga screentone print.
   - `codex-blueprint`: `.agents/skills/codex-blueprint/SKILL.md` (`themes/codex-blueprint/tokens.json`) — Da Vinci vellum sepia × Prussian 3D blueprint slate.
+  - `crimson-notebook`: `.agents/skills/crimson-notebook/SKILL.md` (`themes/crimson-notebook/tokens.json`) — Editorial science-magazine cream/charcoal × burgundy dot-grid notebook.
+  - `obsidian-signal`: `.agents/skills/obsidian-signal/SKILL.md` (`themes/obsidian-signal/tokens.json`) — Dark-mode IDE obsidian × electric amber/violet/cyan system-architecture theme.
 - **Companion Hook Theme**: `.agents/skills/classical-painting-philosophy-visuals/SKILL.md` — Dark-ground Baroque/Romantic 2.5D parallax mode for rare narrative hooks.
 - **Adding New Themes**: Drop `themes/<new-theme>/tokens.json` + `.agents/skills/<new-theme>/SKILL.md`, then set `"theme": "<new-theme>"` in `storyboard.json` — zero engine changes needed.

@@ -40,12 +40,12 @@ Always load `.agents/skills/atelier-art-director/SKILL.md` (art & cinema laws) a
 | External / Remotion Sub-Render | `external-clip` | Drop-in `.mp4` clip normalized automatically into the concat pipeline. |
 
 ## 4. Standard Cross-Platform Execution Workflow
-1. **Ingest & Master Audio**:
+1. **Ingest & Master Audio** *(pick `--mood` from the topic's energy — do not default blindly to `contemplative`)*:
    ```bash
-   npm run audio -- projects/<name> --lang auto --music auto --mood contemplative
+   npm run audio -- projects/<name> --lang auto --music auto --mood <contemplative|warm|curious|cinematic|minimal>
    # Optional: --device auto|cuda|mps|cpu --model small|base --chapter-gap 0.75
    ```
-2. **Author `storyboard.json` + `custom/sXX.js`** (read `build/transcript_compact.txt` + `engine/API_REF.md` first; hook Frame 0 on living motion; use only the 3–6 `innerState` emotions & helpers the audio genuinely calls for).
+2. **Choose Theme & Author `storyboard.json` + `custom/sXX.js`**: Read `build/transcript_compact.txt` + `engine/API_REF.md` first, **then select the theme that genuinely fits the subject** (`bauhaus-risograph` art/essays, `sumi-manga` stories/history, `codex-blueprint` mechanics/3D physics, `crimson-notebook` science/ML/math explainers, `obsidian-signal` system design/backend/DevOps). Hook Frame 0 on living motion, vary spatial framing beyond flat horizons/arches when the subject warrants it, and use only the `innerState` emotions & helpers the audio genuinely calls for.
 3. **Validate & Single-Pass Visual QC**:
    ```bash
    npm run validate -- projects/<name>
